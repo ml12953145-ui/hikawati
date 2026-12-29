@@ -6,10 +6,12 @@ import '../theme/app_theme.dart';
 class ActionEditor extends StatefulWidget {
   final List<String> characters;
   final String defaultScene;
+  final StoryAction? initial;
   const ActionEditor({
     super.key,
     required this.characters,
     this.defaultScene = 'حوش',
+    this.initial,
   });
 
   @override
@@ -40,8 +42,31 @@ class _ActionEditorState extends State<ActionEditor> {
   void initState() {
     super.initState();
     _allCharacters = List.of(widget.characters);
-    _character = _allCharacters.first;
-    _scene = widget.defaultScene;
+    final a = widget.initial;
+    if (a != null) {
+      for (final c in [a.character, ...a.others]) {
+        if (!_allCharacters.contains(c)) _allCharacters.add(c);
+      }
+      _character = a.character;
+      _others.addAll(a.others);
+      _type = a.type;
+      _scene = a.scene.isEmpty ? widget.defaultScene : a.scene;
+      _prop = a.prop;
+      _outfit = a.outfit;
+      _crowd = a.crowd;
+      _time = a.timeOfDay;
+      _weather = a.weather;
+      _camera = a.camera;
+      _emotion = a.emotion;
+      _effect = a.effect;
+      _sound = a.sound;
+      _focus = a.focus;
+      _seconds = a.duration.clamp(2, 30);
+      _textCtrl.text = a.text;
+    } else {
+      _character = _allCharacters.first;
+      _scene = widget.defaultScene;
+    }
   }
 
   @override
@@ -87,7 +112,8 @@ class _ActionEditorState extends State<ActionEditor> {
     Navigator.pop(
       context,
       StoryAction(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: widget.initial?.id ??
+            DateTime.now().microsecondsSinceEpoch.toString(),
         character: _character,
         others: _others.toList(),
         crowd: _crowd,
@@ -110,6 +136,7 @@ class _ActionEditorState extends State<ActionEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final editing = widget.initial != null;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.92,
@@ -123,8 +150,9 @@ class _ActionEditorState extends State<ActionEditor> {
           controller: scrollCtrl,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            const Text('حركة جديدة في الحلقة',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(editing ? 'تعديل الحركة' : 'حركة جديدة في الحلقة',
+                style:
+                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             _title('الشخصية الأساسية'),
             _chips(_allCharacters, _character, (v) {
               _character = v;
@@ -240,7 +268,7 @@ class _ActionEditorState extends State<ActionEditor> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                child: const Text('أضف الحركة للحلقة'),
+                child: Text(editing ? 'احفظ التعديل' : 'أضف الحركة للحلقة'),
               ),
             ),
           ],
