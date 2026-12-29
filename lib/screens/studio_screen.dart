@@ -52,6 +52,30 @@ class _StudioScreenState extends State<StudioScreen>
     return m == 0 ? '$s ثانية' : '$m دقيقة و $s ثانية';
   }
 
+  static const _propEmoji = <String, String>{
+    'عربية': '🚗', 'باص': '🚌', 'قطر': '🚆', 'طيارة': '✈️',
+    'هليكوبتر': '🚁', 'سفينة': '🚢', 'قارب': '⛵', 'دراجة': '🚲',
+    'موتر': '🏍️', 'صاروخ': '🚀', 'حصان': '🐴', 'جمل': '🐪',
+    'حمار': '🫏', 'كلب': '🐶', 'قطة': '🐱', 'طير': '🐦', 'بطة': '🦆',
+    'فرخة': '🐔', 'خروف': '🐑', 'بقرة': '🐄', 'أسد': '🦁', 'فيل': '🐘',
+    'زرافة': '🦒', 'قرد': '🐵', 'باب الحوش': '🚪', 'باب': '🚪',
+    'شباك': '🪟', 'كرسي': '🪑', 'طاولة': '🪑', 'مكتب وكرسي': '💼',
+    'سرير': '🛏️', 'كنبة': '🛋️', 'دولاب': '🚪', 'مراية': '🪞',
+    'تلفزيون': '📺', 'كمبيوتر': '💻', 'لابتوب': '💻', 'تلفون': '📱',
+    'شجرة': '🌳', 'نخلة': '🌴', 'ورد': '🌹', 'نار': '🔥', 'خيمة': '⛺',
+    'جسر': '🌉', 'سلم': '🪜', 'إشارة مرور': '🚦', 'عمود نور': '💡',
+    'كورة': '⚽', 'شنطة': '🎒', 'شنطة مدرسة': '🎒', 'مظلة': '☂️',
+    'كتاب': '📖', 'قلم': '✏️', 'مفتاح': '🔑', 'سبورة': '🧑‍🏫',
+    'فلوس': '💵', 'هدية': '🎁', 'كيكة': '🎂', 'شاي': '🍵', 'قهوة': '☕',
+    'عصير': '🧃', 'خبز': '🍞', 'فطور': '🍳', 'غدا': '🍲', 'عشا': '🍽️',
+    'فواكه': '🍎', 'خضار': '🥕', 'سمك': '🐟', 'لحمة': '🍖',
+    'شمسية بحر': '🏖️', 'رجل تلج': '⛄', 'فانوس': '🏮', 'شمعة': '🕯️',
+    'علم': '🚩', 'بالونات': '🎈', 'جيتار': '🎸', 'طبلة': '🥁',
+    'بيانو': '🎹', 'ميكروفون': '🎤', 'كاميرا': '📷', 'منظار': '🔭',
+    'سيف': '⚔️', 'درع': '🛡️', 'تاج': '👑', 'خريطة': '🗺️',
+    'كنز': '💎', 'مصباح سحري': '🪔',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -309,83 +333,114 @@ class _StudioScreenState extends State<StudioScreen>
             aspectRatio: 16 / 10,
             child: RepaintBoundary(
               key: _boundaryKey,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  SceneCanvas(scene: scene),
-                  AnimatedBuilder(
-                    animation: _anim,
-                    builder: (context, _) {
-                      final phase = _anim.value;
-                      final action = current?.type ?? ActionType.stand;
-                      final character = current?.character ??
-                          widget.project.characters.first;
-                      final others = current?.others ?? const <String>[];
-                      final width = MediaQuery.of(context).size.width;
-                      var left = 0.38;
-                      if (action == ActionType.walk ||
-                          action == ActionType.run ||
-                          action == ActionType.drive ||
-                          action == ActionType.enter) {
-                        left = 0.05 + phase * 0.45;
-                      } else if (action == ActionType.exit) {
-                        left = 0.45 + phase * 0.55;
-                      }
-                      final focusScale =
-                          current?.camera == 'قريبة على الوش' ? 1.35 : 1.0;
-                      return Stack(
-                        children: [
-                          for (var i = 0; i < others.length; i++)
-                            Positioned(
-                              left: width * (0.08 + i * 0.18),
-                              bottom: 8,
-                              child: _character(
-                                  others[i], ActionType.stand, phase,
-                                  scale: 0.85),
-                            ),
-                          Positioned(
-                            left: width * left,
-                            bottom: 8,
-                            child: _character(character, action, phase,
-                                scale: focusScale, photo: true),
+              child: AnimatedBuilder(
+                animation: _anim,
+                builder: (context, _) {
+                  final phase = _anim.value;
+                  final action = current?.type ?? ActionType.stand;
+                  final character =
+                      current?.character ?? widget.project.characters.first;
+                  final others = current?.others ?? const <String>[];
+                  final width = MediaQuery.of(context).size.width;
+                  var left = 0.38;
+                  if (action == ActionType.walk ||
+                      action == ActionType.run ||
+                      action == ActionType.drive ||
+                      action == ActionType.enter ||
+                      action == ActionType.fly ||
+                      action == ActionType.swim) {
+                    left = 0.05 + phase * 0.45;
+                  } else if (action == ActionType.exit) {
+                    left = 0.45 + phase * 0.55;
+                  }
+                  final riding = action == ActionType.drive ||
+                      action == ActionType.getIn ||
+                      action == ActionType.fly;
+                  final propEmoji = current == null
+                      ? null
+                      : _propEmoji[current.prop];
+                  final focusScale =
+                      current?.camera == 'قريبة على الوش' ? 1.35 : 1.0;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      SceneCanvas(
+                        scene: scene,
+                        timeOfDay: current?.timeOfDay ?? 'نهار',
+                        weather: current?.weather ?? 'صافي',
+                        crowd: current?.crowd ?? 'بدون',
+                        phase: phase,
+                      ),
+                      for (var i = 0; i < others.length; i++)
+                        Positioned(
+                          left: width * (0.06 + i * 0.17),
+                          bottom: 8,
+                          child: _character(others[i], ActionType.stand, phase,
+                              scale: 0.85),
+                        ),
+                      if (propEmoji != null)
+                        Positioned(
+                          left: width * left - (riding ? 34 : -64),
+                          bottom: riding ? 2 : 10,
+                          child: Text(
+                            propEmoji,
+                            style: TextStyle(fontSize: riding ? 104 : 58),
                           ),
-                          if (current != null && current.prop != 'بدون')
-                            Positioned(
-                              bottom: 10,
-                              right: 12,
-                              child: Chip(
-                                backgroundColor: Colors.black54,
-                                label: Text(current.prop,
-                                    style:
-                                        const TextStyle(color: Colors.white)),
+                        ),
+                      Positioned(
+                        left: width * left,
+                        bottom: riding ? 62 : 8,
+                        child: _character(character, action, phase,
+                            scale: riding ? 0.72 : focusScale, photo: true),
+                      ),
+                      if (current != null && current.effect != 'بدون')
+                        Positioned(
+                          top: 54,
+                          left: width * left,
+                          child: Text(
+                            {
+                                  'قلوب': '💖💖💖',
+                                  'نجوم': '⭐✨⭐',
+                                  'نار': '🔥🔥',
+                                  'دخان': '💨💨',
+                                  'انفجار': '💥',
+                                  'برق': '⚡⚡',
+                                  'فقاعات': '🫧🫧🫧',
+                                  'ورق ملون': '🎉🎊',
+                                  'فراشات': '🦋🦋',
+                                  'غبار': '🌫️',
+                                  'مطر قلوب': '💖💗💖',
+                                  'ألعاب نارية': '🎆🎇',
+                                  'سحر': '✨🪄✨',
+                                }[current.effect] ??
+                                '✨',
+                            style: const TextStyle(fontSize: 30),
+                          ),
+                        ),
+                      if (current != null && current.text.isNotEmpty)
+                        Positioned(
+                          top: 14,
+                          right: 16,
+                          left: 16,
+                          child: Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Text(
+                                current.text,
+                                style: const TextStyle(
+                                    color: Colors.black, fontSize: 16),
                               ),
                             ),
-                          if (current != null && current.text.isNotEmpty)
-                            Positioned(
-                              top: 14,
-                              right: 16,
-                              left: 16,
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Text(
-                                    current.text,
-                                    style: const TextStyle(
-                                        color: Colors.black, fontSize: 16),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
+                          ),
+                        ),
+                    ],
+                  );
+                },
               ),
             ),
           ),
@@ -394,7 +449,8 @@ class _StudioScreenState extends State<StudioScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconButton(onPressed: _restart, icon: const Icon(Icons.replay)),
+                IconButton(
+                    onPressed: _restart, icon: const Icon(Icons.replay)),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _exporting ? null : _playPause,
