@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'create_story_screen.dart';
+import 'projects_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -15,6 +17,25 @@ class _HomeScreenState extends State<HomeScreen> {
   void _soon(String name) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text('$name: بنبنيهو في المرحلة الجاية')),
+    );
+  }
+
+  Future<void> _newStory() async {
+    final project = await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CreateStoryScreen()),
+    );
+    if (!mounted || project == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProjectsScreen()),
+    );
+  }
+
+  void _openProjects() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProjectsScreen()),
     );
   }
 
@@ -60,11 +81,12 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.primaryDark,
         onDestinationSelected: (i) {
-          setState(() => _tab = i);
-          if (i != 0) {
+          if (i == 1) {
+            _openProjects();
+          } else if (i != 0) {
             _soon(const ['الرئيسية', 'مشاريعي', 'الاستديو', 'المزيد'][i]);
-            setState(() => _tab = 0);
           }
+          setState(() => _tab = 0);
         },
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home), label: 'الرئيسية'),
@@ -130,7 +152,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SizedBox(
             width: double.infinity,
             child: ElevatedButton.icon(
-              onPressed: () => _soon('قصة جديدة'),
+              onPressed: _newStory,
               icon: const Icon(Icons.play_arrow),
               label: const Text('ابدأ قصة جديدة'),
             ),
@@ -181,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
           final (label, icon) = items[i];
           return InkWell(
             borderRadius: BorderRadius.circular(20),
-            onTap: () => _soon(label),
+            onTap: _newStory,
             child: Container(
               width: 92,
               decoration: BoxDecoration(
