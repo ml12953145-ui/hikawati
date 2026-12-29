@@ -17,6 +17,7 @@ class ActionEditor extends StatefulWidget {
 }
 
 class _ActionEditorState extends State<ActionEditor> {
+  late List<String> _allCharacters;
   late String _character;
   final Set<String> _others = {};
   ActionType _type = ActionType.walk;
@@ -33,18 +34,32 @@ class _ActionEditorState extends State<ActionEditor> {
   String _focus = '';
   double _seconds = 5;
   final _textCtrl = TextEditingController();
+  final _newCharCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _character = widget.characters.first;
+    _allCharacters = List.of(widget.characters);
+    _character = _allCharacters.first;
     _scene = widget.defaultScene;
   }
 
   @override
   void dispose() {
     _textCtrl.dispose();
+    _newCharCtrl.dispose();
     super.dispose();
+  }
+
+  void _addCharacter(String name) {
+    final clean = name.trim();
+    if (clean.isEmpty) return;
+    setState(() {
+      if (!_allCharacters.contains(clean)) _allCharacters.add(clean);
+      _character = clean;
+      _others.remove(clean);
+      _newCharCtrl.clear();
+    });
   }
 
   Widget _title(String text) => Padding(
@@ -59,7 +74,7 @@ class _ActionEditorState extends State<ActionEditor> {
       runSpacing: 8,
       children: items.map((item) {
         return ChoiceChip(
-          label: Text(item),
+          label: Text(item.isEmpty ? 'الأساسية' : item),
           selected: selected == item,
           selectedColor: AppColors.primary,
           onSelected: (_) => setState(() => onPick(item)),
@@ -111,15 +126,49 @@ class _ActionEditorState extends State<ActionEditor> {
             const Text('حركة جديدة في الحلقة',
                 style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             _title('الشخصية الأساسية'),
-            _chips(widget.characters, _character, (v) {
+            _chips(_allCharacters, _character, (v) {
               _character = v;
               _others.remove(v);
             }),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _newCharCtrl,
+                    decoration: InputDecoration(
+                      hintText: 'شخصية جديدة، مثلا: الجارة أم أحمد',
+                      filled: true,
+                      fillColor: AppColors.background,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(14)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () => _addCharacter(_newCharCtrl.text),
+                  child: const Text('أضف'),
+                ),
+              ],
+            ),
+            _title('أو اختار من أدوار الحياة'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: Catalog.roles.map((role) {
+                return ActionChip(
+                  label: Text(role),
+                  backgroundColor: AppColors.surfaceLight,
+                  onPressed: () => _addCharacter(role),
+                );
+              }).toList(),
+            ),
             _title('شخصيات معاها في المشهد'),
             Wrap(
               spacing: 8,
               runSpacing: 8,
-              children: widget.characters
+              children: _allCharacters
                   .where((c) => c != _character)
                   .map((c) => FilterChip(
                         label: Text(c),
