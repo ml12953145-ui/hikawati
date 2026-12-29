@@ -38,6 +38,8 @@ class _ActionEditorState extends State<ActionEditor> {
   final _textCtrl = TextEditingController();
   final _newCharCtrl = TextEditingController();
 
+  bool get _editing => widget.initial != null;
+
   @override
   void initState() {
     super.initState();
@@ -49,20 +51,20 @@ class _ActionEditorState extends State<ActionEditor> {
       }
       _character = a.character;
       _others.addAll(a.others);
+      _crowd = a.crowd;
+      _focus = a.focus;
       _type = a.type;
-      _scene = a.scene.isEmpty ? widget.defaultScene : a.scene;
+      _textCtrl.text = a.text;
+      _seconds = a.duration.clamp(2, 30);
+      _scene = a.scene;
       _prop = a.prop;
       _outfit = a.outfit;
-      _crowd = a.crowd;
       _time = a.timeOfDay;
       _weather = a.weather;
       _camera = a.camera;
       _emotion = a.emotion;
       _effect = a.effect;
       _sound = a.sound;
-      _focus = a.focus;
-      _seconds = a.duration.clamp(2, 30);
-      _textCtrl.text = a.text;
     } else {
       _character = _allCharacters.first;
       _scene = widget.defaultScene;
@@ -136,7 +138,6 @@ class _ActionEditorState extends State<ActionEditor> {
 
   @override
   Widget build(BuildContext context) {
-    final editing = widget.initial != null;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.92,
@@ -150,7 +151,7 @@ class _ActionEditorState extends State<ActionEditor> {
           controller: scrollCtrl,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            Text(editing ? 'تعديل الحركة' : 'حركة جديدة في الحلقة',
+            Text(_editing ? 'تعديل الحركة' : 'حركة جديدة في الحلقة',
                 style:
                     const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             _title('الشخصية الأساسية'),
@@ -268,7 +269,7 @@ class _ActionEditorState extends State<ActionEditor> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                child: Text(editing ? 'احفظ التعديل' : 'أضف الحركة للحلقة'),
+                child: Text(_editing ? 'حفظ التعديل' : 'أضف الحركة للحلقة'),
               ),
             ),
           ],
