@@ -17,6 +17,7 @@ import '../theme/app_theme.dart';
 import '../widgets/action_editor.dart';
 import '../widgets/character_puppet.dart';
 import '../widgets/scene_canvas.dart';
+import 'templates_screen.dart';
 import 'voice_screen.dart';
 
 class StudioScreen extends StatefulWidget {
@@ -139,6 +140,56 @@ class _StudioScreenState extends State<StudioScreen>
       MaterialPageRoute(builder: (_) => VoiceScreen(project: widget.project)),
     );
     _load();
+  }
+
+  Future<void> _openTemplates() async {
+    final actions = await Navigator.push<List<StoryAction>>(
+      context,
+      MaterialPageRoute(builder: (_) => const TemplatesScreen()),
+    );
+    if (actions == null || actions.isEmpty || !mounted) return;
+    if (_actions.isEmpty) {
+      setState(() {
+        _actions = actions;
+        _index = 0;
+      });
+      await _save();
+      _msg('اتضافت الحلقة. زمنها $_totalLabel');
+      return;
+    }
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('عندك حلقة شغالة'),
+        content: const Text('أضيف القالب في نهاية حلقتك، ولا أستبدلها بيهو؟'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, 'append'),
+            child: const Text('أضيف في النهاية'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, 'replace'),
+            child: const Text('استبدل'),
+          ),
+        ],
+      ),
+    );
+    if (choice == null) return;
+    setState(() {
+      if (choice == 'replace') {
+        _actions = actions;
+        _index = 0;
+      } else {
+        _actions = [..._actions, ...actions];
+      }
+    });
+    await _save();
+    _msg('تمام. زمن الحلقة بقى $_totalLabel');
   }
 
   Future<Uint8List?> _capture() async {
@@ -269,13 +320,22 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Widget _character(String character, ActionType action, double phase,
-      {double scale = 1, bool photo = false}) {
+      {double scale = 1,
+      bool photo = false,
+      String outfit = 'عادية',
+      String emotion = 'عادي'}) {
     return SizedBox(
       width: 110 * scale,
       height: 190 * scale,
       child: Stack(
         children: [
-          CharacterPuppet(character: character, action: action, phase: phase),
+          CharacterPuppet(
+            character: character,
+            action: action,
+            phase: phase,
+            outfit: outfit,
+            emotion: emotion,
+          ),
           if (photo && _photoPath != null && File(_photoPath!).existsSync())
             Positioned(
               top: 16 * scale,
@@ -304,6 +364,11 @@ class _StudioScreenState extends State<StudioScreen>
       appBar: AppBar(
         title: Text(widget.project.title),
         actions: [
+          IconButton(
+            onPressed: _openTemplates,
+            icon: const Icon(Icons.library_books),
+            tooltip: 'القوالب',
+          ),
           IconButton(
             onPressed: _openVoices,
             icon: const Icon(Icons.record_voice_over),
@@ -356,9 +421,8 @@ class _StudioScreenState extends State<StudioScreen>
                   final riding = action == ActionType.drive ||
                       action == ActionType.getIn ||
                       action == ActionType.fly;
-                  final propEmoji = current == null
-                      ? null
-                      : _propEmoji[current.prop];
+                  final propEmoji =
+                      current == null ? null : _propEmoji[current.prop];
                   final focusScale =
                       current?.camera == 'قريبة على الوش' ? 1.35 : 1.0;
                   return Stack(
@@ -390,8 +454,15 @@ class _StudioScreenState extends State<StudioScreen>
                       Positioned(
                         left: width * left,
                         bottom: riding ? 62 : 8,
-                        child: _character(character, action, phase,
-                            scale: riding ? 0.72 : focusScale, photo: true),
+                        child: _character(
+                          character,
+                          action,
+                          phase,
+                          scale: riding ? 0.72 : focusScale,
+                          photo: true,
+                          outfit: current?.outfit ?? 'عادية',
+                          emotion: current?.emotion ?? 'عادي',
+                        ),
                       ),
                       if (current != null && current.effect != 'بدون')
                         Positioned(
@@ -470,7 +541,7 @@ class _StudioScreenState extends State<StudioScreen>
             child: _actions.isEmpty
                 ? const Center(
                     child: Text(
-                      'الحلقة فاضية.\nاضغط + وابني أول حركة صغيرة،\nوكرر لحد ما الحلقة تكمل.',
+                      'الحلقة فاضية.\nاضغط + وابني من الصفر،\nأو اضغط علامة الكتب فوق واختار قالب.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: AppColors.textSecondary, height: 1.7),
