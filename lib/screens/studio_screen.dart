@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/project.dart';
 import '../models/story_action.dart';
+import '../services/voice_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/character_puppet.dart';
 import '../widgets/scene_canvas.dart';
@@ -20,6 +21,7 @@ class StudioScreen extends StatefulWidget {
 class _StudioScreenState extends State<StudioScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim;
+  final _voice = VoiceService();
   List<StoryAction> _actions = [];
   int _index = 0;
   bool _playing = false;
@@ -42,6 +44,7 @@ class _StudioScreenState extends State<StudioScreen>
 
   @override
   void dispose() {
+    _voice.stop();
     _anim.dispose();
     super.dispose();
   }
@@ -67,6 +70,13 @@ class _StudioScreenState extends State<StudioScreen>
   StoryAction? get _current =>
       _actions.isEmpty ? null : _actions[_index.clamp(0, _actions.length - 1)];
 
+  void _speakCurrent() {
+    final c = _current;
+    if (c != null && c.text.isNotEmpty) {
+      _voice.speak(c.character, c.text);
+    }
+  }
+
   void _playPause() {
     if (_actions.isEmpty) {
       _msg('أضف حركة أول من زر +');
@@ -77,8 +87,10 @@ class _StudioScreenState extends State<StudioScreen>
       _anim.duration =
           Duration(milliseconds: (_current!.duration * 1000).round());
       _anim.forward(from: _anim.value >= 1 ? 0 : _anim.value);
+      _speakCurrent();
     } else {
       _anim.stop();
+      _voice.stop();
     }
   }
 
@@ -96,6 +108,7 @@ class _StudioScreenState extends State<StudioScreen>
     _anim.duration =
         Duration(milliseconds: (_current!.duration * 1000).round());
     _anim.forward(from: 0);
+    _speakCurrent();
   }
 
   void _restart() {
@@ -104,6 +117,7 @@ class _StudioScreenState extends State<StudioScreen>
       _playing = false;
     });
     _anim.reset();
+    _voice.stop();
   }
 
   void _msg(String text) {
@@ -214,64 +228,61 @@ class _StudioScreenState extends State<StudioScreen>
         children: [
           AspectRatio(
             aspectRatio: 16 / 10,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  SceneCanvas(scene: widget.project.scene),
-                  AnimatedBuilder(
-                    animation: _anim,
-                    builder: (context, _) {
-                      final phase = _anim.value;
-                      final action = current?.type ?? ActionType.stand;
-                      final character = current?.character ??
-                          widget.project.characters.first;
-                      var left = 0.38;
-                      if (action == ActionType.walk ||
-                          action == ActionType.enter) {
-                        left = 0.05 + phase * 0.45;
-                      } else if (action == ActionType.exit) {
-                        left = 0.45 + phase * 0.55;
-                      }
-                      return Stack(
-                        children: [
-                          Positioned(
-                            left: MediaQuery.of(context).size.width * left,
-                            bottom: 8,
-                            child: CharacterPuppet(
-                              character: character,
-                              action: action,
-                              phase: phase,
-                            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                SceneCanvas(scene: widget.project.scene),
+                AnimatedBuilder(
+                  animation: _anim,
+                  builder: (context, _) {
+                    final phase = _anim.value;
+                    final action = current?.type ?? ActionType.stand;
+                    final character = current?.character ??
+                        widget.project.characters.first;
+                    var left = 0.38;
+                    if (action == ActionType.walk ||
+                        action == ActionType.enter) {
+                      left = 0.05 + phase * 0.45;
+                    } else if (action == ActionType.exit) {
+                      left = 0.45 + phase * 0.55;
+                    }
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: MediaQuery.of(context).size.width * left,
+                          bottom: 8,
+                          child: CharacterPuppet(
+                            character: character,
+                            action: action,
+                            phase: phase,
                           ),
-                          if (current != null && current.text.isNotEmpty)
-                            Positioned(
-                              top: 14,
-                              right: 16,
-                              left: 16,
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(16),
-                                  ),
-                                  child: Text(
-                                    current.text,
-                                    style: const TextStyle(
-                                        color: Colors.black, fontSize: 16),
-                                  ),
+                        ),
+                        if (current != null && current.text.isNotEmpty)
+                          Positioned(
+                            top: 14,
+                            right: 16,
+                            left: 16,
+                            child: Center(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                child: Text(
+                                  current.text,
+                                  style: const TextStyle(
+                                      color: Colors.black, fontSize: 16),
                                 ),
                               ),
                             ),
-                        ],
-                      );
-                    },
-                  ),
-                ],
-              ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           Padding(
