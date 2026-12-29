@@ -1,10 +1,12 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/project.dart';
 import '../models/story_action.dart';
+import '../services/photo_service.dart';
 import '../services/voice_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/character_puppet.dart';
@@ -25,8 +27,10 @@ class _StudioScreenState extends State<StudioScreen>
   List<StoryAction> _actions = [];
   int _index = 0;
   bool _playing = false;
+  String? _photoPath;
 
   String get _key => 'hikawati_actions_${widget.project.id}';
+  String get _photoKey => 'hikawati_photo_${widget.project.id}';
 
   @override
   void initState() {
@@ -52,6 +56,7 @@ class _StudioScreenState extends State<StudioScreen>
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
+    setState(() => _photoPath = prefs.getString(_photoKey));
     if (raw == null) return;
     final list = jsonDecode(raw) as List;
     setState(() {
@@ -65,6 +70,15 @@ class _StudioScreenState extends State<StudioScreen>
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(
         _key, jsonEncode(_actions.map((a) => a.toJson()).toList()));
+  }
+
+  Future<void> _pickPhoto() async {
+    final path = await PhotoService().pickAndSave(widget.project.id);
+    if (path == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_photoKey, path);
+    setState(() => _photoPath = path);
+    _msg('بقيت انت بطل الحكاية');
   }
 
   StoryAction? get _current =>
@@ -213,11 +227,49 @@ class _StudioScreenState extends State<StudioScreen>
     textCtrl.dispose();
   }
 
+  Widget _character(String character, ActionType action, double phase) {
+    return SizedBox(
+      width: 110,
+      height: 190,
+      child: Stack(
+        children: [
+          CharacterPuppet(
+            character: character,
+            action: action,
+            phase: phase,
+          ),
+          if (_photoPath != null && File(_photoPath!).existsSync())
+            Positioned(
+              top: 16,
+              left: 32,
+              child: ClipOval(
+                child: Image.file(
+                  File(_photoPath!),
+                  width: 46,
+                  height: 46,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = _current;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.project.title)),
+      appBar: AppBar(
+        title: Text(widget.project.title),
+        actions: [
+          IconButton(
+            onPressed: _pickPhoto,
+            icon: const Icon(Icons.add_a_photo),
+            tooltip: 'صورتك',
+          ),
+        ],
+      ),
       floatingActionButton: FloatingActionButton(
         backgroundColor: AppColors.gold,
         foregroundColor: Colors.black,
@@ -251,11 +303,7 @@ class _StudioScreenState extends State<StudioScreen>
                         Positioned(
                           left: MediaQuery.of(context).size.width * left,
                           bottom: 8,
-                          child: CharacterPuppet(
-                            character: character,
-                            action: action,
-                            phase: phase,
-                          ),
+                          child: _character(character, action, phase),
                         ),
                         if (current != null && current.text.isNotEmpty)
                           Positioned(
@@ -308,7 +356,7 @@ class _StudioScreenState extends State<StudioScreen>
             child: _actions.isEmpty
                 ? const Center(
                     child: Text(
-                      'الخط الزمني فاضي.\nاضغط + وأضف أول حركة.',
+                      'الخط الزمني فاضي.\nاضغط + وأضف أول حركة،\nواضغط علامة الكاميرا فوق عشان صورتك تبقى البطل.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: AppColors.textSecondary, height: 1.7),
