@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../models/story_action.dart';
-import 'character_puppet.dart';
+import 'image_puppet.dart';
 
 class SceneCanvas extends StatelessWidget {
   final StoryAction action;
@@ -76,7 +76,7 @@ class SceneCanvas extends StatelessWidget {
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  CharacterPuppet(
+                                  ImagePuppet(
                                     name: people[i],
                                     action: action,
                                     phase: phase + i * 0.13,
@@ -151,6 +151,22 @@ class SceneCanvas extends StatelessWidget {
                             const TextStyle(color: Colors.white, fontSize: 12)),
                   ),
                 ),
+                if (action.effect == 'قلوب')
+                  Positioned(
+                    top: h * 0.22,
+                    right: w * 0.18,
+                    child: Icon(Icons.favorite,
+                        color: Colors.pinkAccent,
+                        size: h *
+                            (0.08 + math.sin(phase * 6.28).abs() * 0.03)),
+                  ),
+                if (action.effect == 'نجوم')
+                  Positioned(
+                    top: h * 0.20,
+                    left: w * 0.20,
+                    child: Icon(Icons.star,
+                        color: const Color(0xFFFFD93D), size: h * 0.11),
+                  ),
               ],
             );
           },
@@ -192,7 +208,7 @@ class _NaturalBackground extends CustomPainter {
 
   bool get indoor => ![
         'شارع', 'طريق', 'مدينة', 'حوش', 'سوق', 'موقف', 'مزرعة', 'نيل',
-        'حديقة', 'حارة', 'قرية', 'مدرسة برة', 'بحر', 'جبل', 'صحراء'
+        'حديقة', 'حارة', 'قرية', 'بحر', 'جبل', 'صحراء'
       ].any(scene.contains);
 
   Paint _f(Color c) => Paint()..color = c;
@@ -204,8 +220,6 @@ class _NaturalBackground extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
     if (indoor) {
       _paintIndoor(canvas, size);
     } else {
@@ -213,8 +227,8 @@ class _NaturalBackground extends CustomPainter {
     }
     if (weather.contains('مطر')) {
       for (var i = 0; i < 45; i++) {
-        final x = (i * 37.0 + phase * 180) % w;
-        final y = (i * 53.0 + phase * 260) % h;
+        final x = (i * 37.0 + phase * 180) % size.width;
+        final y = (i * 53.0 + phase * 260) % size.height;
         canvas.drawLine(Offset(x, y), Offset(x - 5, y + 14),
             _s(Colors.lightBlueAccent.withOpacity(0.75), 2));
       }
@@ -233,10 +247,18 @@ class _NaturalBackground extends CustomPainter {
     final skyColors = time == 'ليل'
         ? [const Color(0xFF0D1B3E), const Color(0xFF2B3A67)]
         : time == 'غروب'
-            ? [const Color(0xFF7B4B94), const Color(0xFFF2A65A), const Color(0xFFFFD9A0)]
+            ? [
+                const Color(0xFF7B4B94),
+                const Color(0xFFF2A65A),
+                const Color(0xFFFFD9A0)
+              ]
             : time == 'عصر'
                 ? [const Color(0xFF6EC6E8), const Color(0xFFF7D08A)]
-                : [const Color(0xFF4FB3E8), const Color(0xFFBDEBFF), const Color(0xFFF4FBFF)];
+                : [
+                    const Color(0xFF4FB3E8),
+                    const Color(0xFFBDEBFF),
+                    const Color(0xFFF4FBFF)
+                  ];
     canvas.drawRect(
       Offset.zero & size,
       Paint()
@@ -249,10 +271,8 @@ class _NaturalBackground extends CustomPainter {
 
     if (time == 'ليل') {
       for (var i = 0; i < 55; i++) {
-        canvas.drawCircle(
-            Offset((i * 61.0) % w, (i * 37.0) % (h * 0.45)),
-            1.4,
-            _f(Colors.white.withOpacity(0.85)));
+        canvas.drawCircle(Offset((i * 61.0) % w, (i * 37.0) % (h * 0.45)),
+            1.4, _f(Colors.white.withOpacity(0.85)));
       }
       canvas.drawCircle(Offset(w * 0.86, h * 0.16), h * 0.055,
           _f(const Color(0xFFF4E9C8)));
@@ -260,26 +280,26 @@ class _NaturalBackground extends CustomPainter {
           _f(skyColors.first));
     } else {
       final sun = Offset(w * 0.86, time == 'غروب' ? h * 0.48 : h * 0.16);
-      canvas.drawCircle(sun, h * 0.11,
-          _f(const Color(0xFFFFD93D).withOpacity(0.28)));
+      canvas.drawCircle(
+          sun, h * 0.11, _f(const Color(0xFFFFD93D).withOpacity(0.28)));
       canvas.drawCircle(sun, h * 0.065, _f(const Color(0xFFFFD93D)));
     }
 
-    // غيوم طبيعية بتتحرك
     for (var i = 0; i < 4; i++) {
       final cx = ((i * 0.28 + phase * 0.018) % 1.15 - 0.07) * w;
       final cy = h * (0.10 + i * 0.055);
       final s = h * (0.045 + (i % 2) * 0.018);
-      final cloud = _f(Colors.white.withOpacity(time == 'ليل' ? 0.18 : 0.92));
+      final cloud =
+          _f(Colors.white.withOpacity(time == 'ليل' ? 0.18 : 0.92));
       canvas.drawOval(
-          Rect.fromCenter(center: Offset(cx, cy), width: s * 3.4, height: s * 1.25),
+          Rect.fromCenter(
+              center: Offset(cx, cy), width: s * 3.4, height: s * 1.25),
           cloud);
       canvas.drawCircle(Offset(cx - s * 0.8, cy - s * 0.25), s * 0.72, cloud);
       canvas.drawCircle(Offset(cx + s * 0.25, cy - s * 0.48), s * 0.9, cloud);
       canvas.drawCircle(Offset(cx + s * 1.0, cy - s * 0.18), s * 0.62, cloud);
     }
 
-    // طيور
     if (time != 'ليل') {
       for (var i = 0; i < 5; i++) {
         final bx = w * (0.18 + i * 0.09) + math.sin(phase * 6.28 + i) * 6;
@@ -296,7 +316,6 @@ class _NaturalBackground extends CustomPainter {
       }
     }
 
-    // جبال وتلال بعيدة
     final hills = Path()..moveTo(0, horizon);
     for (var i = 0; i <= 6; i++) {
       hills.quadraticBezierTo(
@@ -322,7 +341,6 @@ class _NaturalBackground extends CustomPainter {
     final isNile = scene.contains('نيل') || scene.contains('بحر');
     final isDesert = scene.contains('صحراء');
 
-    // الأرض
     canvas.drawRect(
       Rect.fromLTWH(0, horizon, w, h - horizon),
       Paint()
@@ -367,7 +385,6 @@ class _NaturalBackground extends CustomPainter {
       }
     }
 
-    // بيوت الحارة السودانية
     if (scene.contains('حارة') ||
         scene.contains('حوش') ||
         scene.contains('قرية') ||
@@ -394,8 +411,8 @@ class _NaturalBackground extends CustomPainter {
             _f(const Color(0xFF9C6644)));
         canvas.drawRRect(
           RRect.fromRectAndRadius(
-              Rect.fromLTWH(x + bw * 0.38, horizon - bh * 0.52, bw * 0.25,
-                  bh * 0.52),
+              Rect.fromLTWH(
+                  x + bw * 0.38, horizon - bh * 0.52, bw * 0.25, bh * 0.52),
               const Radius.circular(5)),
           _f(const Color(0xFF6B4226)),
         );
@@ -407,7 +424,6 @@ class _NaturalBackground extends CustomPainter {
       }
     }
 
-    // نخل وشجر
     _palm(canvas, Offset(w * 0.07, horizon + h * 0.03), h * 0.42);
     _palm(canvas, Offset(w * 0.94, horizon + h * 0.03), h * 0.36);
     if (!isRoad) {
@@ -415,7 +431,6 @@ class _NaturalBackground extends CustomPainter {
       _tree(canvas, Offset(w * 0.82, horizon + h * 0.05), h * 0.26);
     }
 
-    // عشب وورد
     if (!isRoad && !isDesert) {
       for (var i = 0; i < 70; i++) {
         final x = (i * 53.0) % w;
@@ -449,10 +464,7 @@ class _NaturalBackground extends CustomPainter {
         Path()
           ..moveTo(top.dx, top.dy)
           ..quadraticBezierTo(
-              (top.dx + end.dx) / 2,
-              top.dy - height * 0.16,
-              end.dx,
-              end.dy),
+              (top.dx + end.dx) / 2, top.dy - height * 0.16, end.dx, end.dy),
         _s(const Color(0xFF2E8B57), height * 0.022),
       );
     }
@@ -491,28 +503,30 @@ class _NaturalBackground extends CustomPainter {
           colors: [Color(0xFFFFE8C9), Color(0xFFF2C894)],
         ).createShader(Offset.zero & size),
     );
-    // أرضية خشب
-    canvas.drawRect(Rect.fromLTWH(0, h * 0.76, w, h * 0.24),
-        _f(const Color(0xFFB07A45)));
+    canvas.drawRect(
+        Rect.fromLTWH(0, h * 0.76, w, h * 0.24), _f(const Color(0xFFB07A45)));
     for (var i = 0; i < 9; i++) {
       canvas.drawLine(Offset(w * i / 8, h * 0.76),
           Offset(w * i / 8 - w * 0.05, h), _s(Colors.black12, 2));
     }
     canvas.drawOval(
         Rect.fromCenter(
-            center: Offset(w / 2, h * 0.92), width: w * 0.55, height: h * 0.13),
+            center: Offset(w / 2, h * 0.92),
+            width: w * 0.55,
+            height: h * 0.13),
         _f(const Color(0xFFB23A6D).withOpacity(0.75)));
     canvas.drawOval(
         Rect.fromCenter(
-            center: Offset(w / 2, h * 0.92), width: w * 0.42, height: h * 0.09),
+            center: Offset(w / 2, h * 0.92),
+            width: w * 0.42,
+            height: h * 0.09),
         _f(const Color(0xFFF4D35E).withOpacity(0.8)));
 
-    // شباك بنور طبيعي وستارة ومنظر برة
     final win = Rect.fromLTWH(w * 0.05, h * 0.08, w * 0.24, h * 0.46);
     canvas.drawRRect(RRect.fromRectAndRadius(win, const Radius.circular(10)),
         _f(const Color(0xFF9AD6F5)));
-    canvas.drawCircle(Offset(win.right - 28, win.top + 30), 17,
-        _f(const Color(0xFFFFD93D)));
+    canvas.drawCircle(
+        Offset(win.right - 28, win.top + 30), 17, _f(const Color(0xFFFFD93D)));
     canvas.drawOval(
         Rect.fromCenter(
             center: Offset(win.left + win.width * 0.42, win.bottom - 18),
@@ -533,7 +547,6 @@ class _NaturalBackground extends CustomPainter {
         ..close(),
       _f(const Color(0xFFB23A6D).withOpacity(0.9)),
     );
-    // شعاع نور
     canvas.drawPath(
       Path()
         ..moveTo(win.right, win.top + 20)
@@ -544,7 +557,6 @@ class _NaturalBackground extends CustomPainter {
       _f(const Color(0xFFFFF3B0).withOpacity(0.20)),
     );
 
-    // صورة ونبتة ولمبة
     final pic = Rect.fromLTWH(w * 0.76, h * 0.10, w * 0.17, h * 0.27);
     canvas.drawRRect(RRect.fromRectAndRadius(pic, const Radius.circular(6)),
         _f(const Color(0xFFBDEBFF)));
