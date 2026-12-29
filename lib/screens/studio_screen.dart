@@ -9,12 +9,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/project.dart';
 import '../models/story_action.dart';
+import '../models/voice_profile.dart';
 import '../services/export_service.dart';
 import '../services/photo_service.dart';
 import '../services/voice_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/character_puppet.dart';
 import '../widgets/scene_canvas.dart';
+import 'voice_screen.dart';
 
 class StudioScreen extends StatefulWidget {
   final Project project;
@@ -30,6 +32,7 @@ class _StudioScreenState extends State<StudioScreen>
   final _voice = VoiceService();
   final _boundaryKey = GlobalKey();
   List<StoryAction> _actions = [];
+  Map<String, VoiceProfile> _voices = {};
   int _index = 0;
   bool _playing = false;
   bool _exporting = false;
@@ -37,6 +40,7 @@ class _StudioScreenState extends State<StudioScreen>
 
   String get _key => 'hikawati_actions_${widget.project.id}';
   String get _photoKey => 'hikawati_photo_${widget.project.id}';
+  String get _voicesKey => 'hikawati_voices_${widget.project.id}';
 
   @override
   void initState() {
@@ -62,7 +66,17 @@ class _StudioScreenState extends State<StudioScreen>
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(_key);
+    final voicesRaw = prefs.getString(_voicesKey);
     setState(() => _photoPath = prefs.getString(_photoKey));
+    if (voicesRaw != null) {
+      final map = Map<String, dynamic>.from(jsonDecode(voicesRaw) as Map);
+      setState(() {
+        _voices = map.map(
+          (k, v) => MapEntry(
+              k, VoiceProfile.fromJson(Map<String, dynamic>.from(v as Map))),
+        );
+      });
+    }
     if (raw == null) return;
     final list = jsonDecode(raw) as List;
     setState(() {
@@ -85,6 +99,14 @@ class _StudioScreenState extends State<StudioScreen>
     await prefs.setString(_photoKey, path);
     setState(() => _photoPath = path);
     _msg('بقيت انت بطل الحكاية');
+  }
+
+  Future<void> _openVoices() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => VoiceScreen(project: widget.project)),
+    );
+    _load();
   }
 
   Future<Uint8List?> _capture() async {
@@ -139,7 +161,11 @@ class _StudioScreenState extends State<StudioScreen>
   void _speakCurrent() {
     final c = _current;
     if (c != null && c.text.isNotEmpty) {
-      _voice.speak(c.character, c.text);
+      _voice.speak(
+        c.character,
+        c.text,
+        profile: _voices[c.character] ?? const VoiceProfile(),
+      );
     }
   }
 
@@ -316,6 +342,11 @@ class _StudioScreenState extends State<StudioScreen>
         title: Text(widget.project.title),
         actions: [
           IconButton(
+            onPressed: _openVoices,
+            icon: const Icon(Icons.record_voice_over),
+            tooltip: 'الأصوات',
+          ),
+          IconButton(
             onPressed: _pickPhoto,
             icon: const Icon(Icons.add_a_photo),
             tooltip: 'صورتك',
@@ -411,4 +442,55 @@ class _StudioScreenState extends State<StudioScreen>
               ],
             ),
           ),
-          const Divider(color:
+          const Divider(color: AppColors.border, height: 1),
+          Expanded(
+            child: _actions.isEmpty
+                ? const Center(
+                    child: Text(
+                      'الخط الزمني فاضي.\nاضغط + وأضف أول حركة،\nواضغط علامة الكاميرا فوق عشان صورتك تبقى البطل.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: AppColors.textSecondary, height: 1.7),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
+                    itemCount: _actions.length,
+                    itemBuilder: (context, i) {
+                      final a = _actions[i];
+                      return Card(
+                        color: i == _index && _playing
+                            ? AppColors.surfaceLight
+                            : AppColors.surface,
+                        child: ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: AppColors.primaryDark,
+                            child: Text('${i + 1}',
+                                style:
+                                    const TextStyle(color: AppColors.gold)),
+                          ),
+                          title: Text('${a.character}: ${a.type.label}'),
+                          subtitle:
+                              a.text.isEmpty ? null : Text(a.text),
+                          trailing: IconButton(
+                            icon: const Icon(Icons.delete_outline,
+                                color: AppColors.danger),
+                            onPressed: () async {
+                              setState(() => _actions.removeAt(i));
+                              await _save();
+                            },
+                          ),
+                          onTap: () {
+                            setState(() => _index = i);
+                            _anim.reset();
+                          },
+                        ),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
