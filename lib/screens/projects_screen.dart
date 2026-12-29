@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/project.dart';
 import '../services/project_store.dart';
 import '../theme/app_theme.dart';
+import 'studio_screen.dart';
 
 class ProjectsScreen extends StatefulWidget {
   const ProjectsScreen({super.key});
@@ -98,9 +99,10 @@ class _ProjectsScreenState extends State<ProjectsScreen> {
                         color: AppColors.danger),
                   ),
                   onTap: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                          content: Text('الاستديو بنبنيهو في المرحلة الجاية')),
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (_) => StudioScreen(project: p)),
                     );
                   },
                 ),
