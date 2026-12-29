@@ -14,6 +14,7 @@ import '../services/export_service.dart';
 import '../services/photo_service.dart';
 import '../services/voice_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/action_editor.dart';
 import '../widgets/character_puppet.dart';
 import '../widgets/scene_canvas.dart';
 import 'voice_screen.dart';
@@ -42,16 +43,23 @@ class _StudioScreenState extends State<StudioScreen>
   String get _photoKey => 'hikawati_photo_${widget.project.id}';
   String get _voicesKey => 'hikawati_voices_${widget.project.id}';
 
+  double get _totalSeconds =>
+      _actions.fold(0, (sum, a) => sum + a.duration);
+
+  String get _totalLabel {
+    final m = _totalSeconds ~/ 60;
+    final s = (_totalSeconds % 60).round();
+    return m == 0 ? '$s ثانية' : '$m دقيقة و $s ثانية';
+  }
+
   @override
   void initState() {
     super.initState();
     _anim = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 2),
+      duration: const Duration(seconds: 5),
     )..addStatusListener((status) {
-        if (status == AnimationStatus.completed && _playing) {
-          _next();
-        }
+        if (status == AnimationStatus.completed && _playing) _next();
       });
     _load();
   }
@@ -133,8 +141,9 @@ class _StudioScreenState extends State<StudioScreen>
     final frames = <Uint8List>[];
     for (var i = 0; i < _actions.length; i++) {
       setState(() => _index = i);
-      for (var f = 0; f < 12; f++) {
-        _anim.value = f / 11;
+      final count = (_actions[i].duration * 2).round().clamp(4, 40);
+      for (var f = 0; f < count; f++) {
+        _anim.value = count == 1 ? 0 : f / (count - 1);
         await WidgetsBinding.instance.endOfFrame;
         final frame = await _capture();
         if (frame != null) frames.add(frame);
@@ -193,7 +202,7 @@ class _StudioScreenState extends State<StudioScreen>
         _index = 0;
       });
       _anim.reset();
-      _msg('خلصت الحكاية');
+      _msg('خلصت الحلقة');
       return;
     }
     setState(() => _index++);
@@ -218,113 +227,40 @@ class _StudioScreenState extends State<StudioScreen>
   }
 
   Future<void> _addAction() async {
-    var character = widget.project.characters.first;
-    var type = ActionType.walk;
-    final textCtrl = TextEditingController();
-
-    final ok = await showModalBottomSheet<bool>(
+    final action = await showModalBottomSheet<StoryAction>(
       context: context,
-      backgroundColor: AppColors.surface,
       isScrollControlled: true,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setSheet) => Padding(
-          padding: EdgeInsets.fromLTRB(
-              16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 16),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text('حركة جديدة',
-                    style:
-                        TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                Wrap(
-                  spacing: 8,
-                  children: widget.project.characters.map((c) {
-                    return ChoiceChip(
-                      label: Text(c),
-                      selected: character == c,
-                      selectedColor: AppColors.primary,
-                      onSelected: (_) => setSheet(() => character = c),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: ActionType.values.map((t) {
-                    return ChoiceChip(
-                      label: Text(t.label),
-                      selected: type == t,
-                      selectedColor: AppColors.primary,
-                      onSelected: (_) => setSheet(() => type = t),
-                    );
-                  }).toList(),
-                ),
-                const SizedBox(height: 16),
-                TextField(
-                  controller: textCtrl,
-                  decoration: InputDecoration(
-                    hintText: 'كلام الشخصية (اختياري)',
-                    filled: true,
-                    fillColor: AppColors.background,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => Navigator.pop(context, true),
-                    child: const Text('أضف الحركة'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      backgroundColor: Colors.transparent,
+      builder: (_) => ActionEditor(
+        characters: widget.project.characters,
+        defaultScene: _current?.scene.isNotEmpty == true
+            ? _current!.scene
+            : widget.project.scene,
       ),
     );
-
-    if (ok == true) {
-      setState(() {
-        _actions.add(StoryAction(
-          id: DateTime.now().microsecondsSinceEpoch.toString(),
-          character: character,
-          type: type,
-          text: textCtrl.text.trim(),
-          duration: type == ActionType.talk ? 3 : 2,
-        ));
-      });
-      await _save();
-    }
-    textCtrl.dispose();
+    if (action == null) return;
+    setState(() => _actions.add(action));
+    await _save();
+    _msg('اتضافت. زمن الحلقة بقى $_totalLabel');
   }
 
-  Widget _character(String character, ActionType action, double phase) {
+  Widget _character(String character, ActionType action, double phase,
+      {double scale = 1, bool photo = false}) {
     return SizedBox(
-      width: 110,
-      height: 190,
+      width: 110 * scale,
+      height: 190 * scale,
       child: Stack(
         children: [
-          CharacterPuppet(
-            character: character,
-            action: action,
-            phase: phase,
-          ),
-          if (_photoPath != null && File(_photoPath!).existsSync())
+          CharacterPuppet(character: character, action: action, phase: phase),
+          if (photo && _photoPath != null && File(_photoPath!).existsSync())
             Positioned(
-              top: 16,
-              left: 32,
+              top: 16 * scale,
+              left: 32 * scale,
               child: ClipOval(
                 child: Image.file(
                   File(_photoPath!),
-                  width: 46,
-                  height: 46,
+                  width: 46 * scale,
+                  height: 46 * scale,
                   fit: BoxFit.cover,
                 ),
               ),
@@ -337,6 +273,9 @@ class _StudioScreenState extends State<StudioScreen>
   @override
   Widget build(BuildContext context) {
     final current = _current;
+    final scene = current != null && current.scene.isNotEmpty
+        ? current.scene
+        : widget.project.scene;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.project.title),
@@ -373,7 +312,7 @@ class _StudioScreenState extends State<StudioScreen>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  SceneCanvas(scene: widget.project.scene),
+                  SceneCanvas(scene: scene),
                   AnimatedBuilder(
                     animation: _anim,
                     builder: (context, _) {
@@ -381,20 +320,46 @@ class _StudioScreenState extends State<StudioScreen>
                       final action = current?.type ?? ActionType.stand;
                       final character = current?.character ??
                           widget.project.characters.first;
+                      final others = current?.others ?? const <String>[];
+                      final width = MediaQuery.of(context).size.width;
                       var left = 0.38;
                       if (action == ActionType.walk ||
+                          action == ActionType.run ||
+                          action == ActionType.drive ||
                           action == ActionType.enter) {
                         left = 0.05 + phase * 0.45;
                       } else if (action == ActionType.exit) {
                         left = 0.45 + phase * 0.55;
                       }
+                      final focusScale =
+                          current?.camera == 'قريبة على الوش' ? 1.35 : 1.0;
                       return Stack(
                         children: [
+                          for (var i = 0; i < others.length; i++)
+                            Positioned(
+                              left: width * (0.08 + i * 0.18),
+                              bottom: 8,
+                              child: _character(
+                                  others[i], ActionType.stand, phase,
+                                  scale: 0.85),
+                            ),
                           Positioned(
-                            left: MediaQuery.of(context).size.width * left,
+                            left: width * left,
                             bottom: 8,
-                            child: _character(character, action, phase),
+                            child: _character(character, action, phase,
+                                scale: focusScale, photo: true),
                           ),
+                          if (current != null && current.prop != 'بدون')
+                            Positioned(
+                              bottom: 10,
+                              right: 12,
+                              child: Chip(
+                                backgroundColor: Colors.black54,
+                                label: Text(current.prop,
+                                    style:
+                                        const TextStyle(color: Colors.white)),
+                              ),
+                            ),
                           if (current != null && current.text.isNotEmpty)
                             Positioned(
                               top: 14,
@@ -429,15 +394,17 @@ class _StudioScreenState extends State<StudioScreen>
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                IconButton(
-                  onPressed: _restart,
-                  icon: const Icon(Icons.replay),
-                ),
+                IconButton(onPressed: _restart, icon: const Icon(Icons.replay)),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
                   onPressed: _exporting ? null : _playPause,
                   icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
-                  label: Text(_playing ? 'إيقاف' : 'شغل الحكاية'),
+                  label: Text(_playing ? 'إيقاف' : 'شغل الحلقة'),
+                ),
+                const SizedBox(width: 12),
+                Chip(
+                  backgroundColor: AppColors.surfaceLight,
+                  label: Text('الزمن: $_totalLabel'),
                 ),
               ],
             ),
@@ -447,7 +414,7 @@ class _StudioScreenState extends State<StudioScreen>
             child: _actions.isEmpty
                 ? const Center(
                     child: Text(
-                      'الخط الزمني فاضي.\nاضغط + وأضف أول حركة،\nواضغط علامة الكاميرا فوق عشان صورتك تبقى البطل.',
+                      'الحلقة فاضية.\nاضغط + وابني أول حركة صغيرة،\nوكرر لحد ما الحلقة تكمل.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                           color: AppColors.textSecondary, height: 1.7),
@@ -469,9 +436,14 @@ class _StudioScreenState extends State<StudioScreen>
                                 style:
                                     const TextStyle(color: AppColors.gold)),
                           ),
-                          title: Text('${a.character}: ${a.type.label}'),
-                          subtitle:
-                              a.text.isEmpty ? null : Text(a.text),
+                          title: Text(
+                              '${a.character}: ${a.type.label} (${a.duration.round()} ث)'),
+                          subtitle: Text([
+                            if (a.scene.isNotEmpty) a.scene,
+                            if (a.others.isNotEmpty)
+                              'معاهو ${a.others.join('، ')}',
+                            if (a.text.isNotEmpty) a.text,
+                          ].join(' • ')),
                           trailing: IconButton(
                             icon: const Icon(Icons.delete_outline,
                                 color: AppColors.danger),
