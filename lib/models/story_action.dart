@@ -15,6 +15,12 @@ enum ActionType {
   sit('يجلس'),
   sleep('ينوم'),
   wake('يصحى'),
+  shower('يستحمى'),
+  dress('يغير ملابسو'),
+  greet('يسلم'),
+  sing('يغني'),
+  teach('يعلم'),
+  learn('يتعلم'),
   swim('يسبح'),
   fly('يطير'),
   dance('يرقص'),
@@ -47,6 +53,9 @@ enum ActionType {
 class StoryAction {
   final String id;
   final String character;
+  final List<String> others;
+  final String crowd;
+  final String focus;
   final ActionType type;
   final String text;
   final double duration;
@@ -62,6 +71,9 @@ class StoryAction {
   const StoryAction({
     required this.id,
     required this.character,
+    this.others = const [],
+    this.crowd = 'بدون',
+    this.focus = '',
     required this.type,
     this.text = '',
     this.duration = 2,
@@ -78,6 +90,9 @@ class StoryAction {
   Map<String, dynamic> toJson() => {
         'id': id,
         'character': character,
+        'others': others,
+        'crowd': crowd,
+        'focus': focus,
         'type': type.name,
         'text': text,
         'duration': duration,
@@ -95,6 +110,9 @@ class StoryAction {
     return StoryAction(
       id: json['id'] as String,
       character: json['character'] as String,
+      others: (json['others'] as List?)?.cast<String>() ?? const [],
+      crowd: json['crowd'] as String? ?? 'بدون',
+      focus: json['focus'] as String? ?? '',
       type: ActionType.values.firstWhere(
         (t) => t.name == json['type'],
         orElse: () => ActionType.stand,
@@ -116,8 +134,8 @@ class StoryAction {
 class Catalog {
   static const scenes = <String>[
     'حوش', 'شارع', 'طريق', 'طريق سريع', 'مدينة', 'قرية', 'حي سكني',
-    'مكتب', 'شركة', 'دكان', 'سوق', 'مول', 'مطعم', 'كافيه', 'فندق',
-    'مدرسة', 'جامعة', 'مكتبة', 'مستشفى', 'صيدلية', 'بنك', 'محكمة',
+    'بيت', 'مكتب', 'شركة', 'دكان', 'سوق', 'مول', 'مطعم', 'كافيه', 'فندق',
+    'مدرسة', 'حوش المدرسة', 'فصل', 'جامعة', 'مكتبة', 'مستشفى', 'صيدلية', 'بنك', 'محكمة',
     'مطار', 'طيارة', 'محطة قطر', 'قطر', 'ميناء', 'سفينة',
     'بحر', 'شاطئ', 'جزيرة', 'نهر', 'بحيرة', 'شلال', 'تحت المية',
     'غابة', 'جبل', 'وادي', 'صحراء', 'واحة', 'مزرعة', 'حديقة', 'تلج',
@@ -135,9 +153,14 @@ class Catalog {
     'باب الحوش', 'باب', 'شباك', 'كرسي', 'طاولة', 'مكتب وكرسي',
     'سرير', 'كنبة', 'تلفزيون', 'كمبيوتر', 'تلفون',
     'شجرة', 'ورد', 'نار', 'خيمة', 'جسر', 'سلم',
-    'كورة', 'شنطة', 'مظلة', 'كتاب', 'قلم', 'مفتاح',
-    'فلوس', 'هدية', 'كيكة', 'قهوة', 'أكل',
-    'شمسية بحر', 'رجل تلج', 'فانوس', 'شمعة',
+    'كورة', 'شنطة', 'شنطة مدرسة', 'مظلة', 'كتاب', 'قلم', 'مفتاح', 'سبورة',
+    'فلوس', 'هدية', 'كيكة', 'شاي', 'قهوة', 'أكل', 'فطور',
+    'شمسية بحر', 'رجل تلج', 'فانوس', 'شمعة', 'علم',
+  ];
+
+  static const crowds = <String>[
+    'بدون', 'طلاب وطالبات', 'أطفال بيلعبو', 'ناس في الشارع', 'ناس السوق',
+    'جمهور استاد', 'ركاب', 'عيلة كبيرة', 'جنود', 'راقصين', 'حيوانات',
   ];
 
   static const times = <String>[
@@ -161,7 +184,7 @@ class Catalog {
   ];
 
   static const sounds = <String>[
-    'بدون', 'موسيقى هادية', 'موسيقى حماس', 'موسيقى حزينة', 'طبول',
+    'بدون', 'موسيقى هادية', 'موسيقى حماس', 'موسيقى حزينة', 'طبول', 'نشيد الصباح', 'جرس المدرسة',
     'صوت عربية', 'كلاكس', 'صوت طيارة', 'صوت قطر', 'صوت بحر',
     'صوت مطر', 'رعد', 'عصافير', 'ضحك', 'تصفيق', 'جرس باب', 'تلفون بيرن',
   ];
