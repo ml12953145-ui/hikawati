@@ -24,6 +24,7 @@ class DialectOption {
   final String name;
   final String locale;
   const DialectOption(this.name, this.locale);
+  String get code => locale;
 }
 
 class ToneOption {
