@@ -38,16 +38,17 @@ class _ActionEditorState extends State<ActionEditor> {
   final _textCtrl = TextEditingController();
   final _newCharCtrl = TextEditingController();
 
-  bool get _editing => widget.initial != null;
-
   @override
   void initState() {
     super.initState();
     _allCharacters = List.of(widget.characters);
     final a = widget.initial;
-    if (a != null) {
-      for (final c in [a.character, ...a.others]) {
-        if (!_allCharacters.contains(c)) _allCharacters.add(c);
+    if (a == null) {
+      _character = _allCharacters.first;
+      _scene = widget.defaultScene;
+    } else {
+      for (final name in [a.character, ...a.others]) {
+        if (!_allCharacters.contains(name)) _allCharacters.add(name);
       }
       _character = a.character;
       _others.addAll(a.others);
@@ -65,9 +66,6 @@ class _ActionEditorState extends State<ActionEditor> {
       _emotion = a.emotion;
       _effect = a.effect;
       _sound = a.sound;
-    } else {
-      _character = _allCharacters.first;
-      _scene = widget.defaultScene;
     }
   }
 
@@ -138,6 +136,7 @@ class _ActionEditorState extends State<ActionEditor> {
 
   @override
   Widget build(BuildContext context) {
+    final editing = widget.initial != null;
     return DraggableScrollableSheet(
       expand: false,
       initialChildSize: 0.92,
@@ -151,9 +150,8 @@ class _ActionEditorState extends State<ActionEditor> {
           controller: scrollCtrl,
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            Text(_editing ? 'تعديل الحركة' : 'حركة جديدة في الحلقة',
-                style:
-                    const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text(editing ? 'تعديل الحركة' : 'حركة جديدة في الحلقة',
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
             _title('الشخصية الأساسية'),
             _chips(_allCharacters, _character, (v) {
               _character = v;
@@ -269,7 +267,7 @@ class _ActionEditorState extends State<ActionEditor> {
               width: double.infinity,
               child: ElevatedButton(
                 onPressed: _save,
-                child: Text(_editing ? 'حفظ التعديل' : 'أضف الحركة للحلقة'),
+                child: Text(editing ? 'احفظ التعديل' : 'أضف الحركة للحلقة'),
               ),
             ),
           ],
