@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import 'commands_screen.dart';
 import 'create_story_screen.dart';
 import 'projects_screen.dart';
 
@@ -36,6 +37,13 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const ProjectsScreen()),
+    );
+  }
+
+  void _openCommands() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CommandsScreen()),
     );
   }
 
@@ -81,10 +89,10 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.primaryDark,
         onDestinationSelected: (i) {
-          if (i == 1) {
+          if (i == 1 || i == 2) {
             _openProjects();
           } else if (i != 0) {
-            _soon(const ['الرئيسية', 'مشاريعي', 'الاستديو', 'المزيد'][i]);
+            _soon('المزيد');
           }
           setState(() => _tab = 0);
         },
@@ -174,7 +182,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: TextStyle(fontWeight: FontWeight.bold, fontSize: 17)),
         subtitle: const Text('اكتب: امشي للزير واشرب موية، وهو يرتب الحركات'),
         trailing: const Icon(Icons.arrow_back_ios, size: 18),
-        onTap: () => _soon('استديو الأوامر الذكية'),
+        onTap: _openCommands,
       ),
     );
   }
