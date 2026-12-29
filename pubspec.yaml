@@ -27,12 +27,3 @@ flutter:
   uses-material-design: true
   assets:
     - assets/characters/khalid/
-    - assets/characters/sara/
-    - assets/characters/omar/
-    - assets/characters/noor/
-    - assets/characters/grandpa/
-    - assets/characters/grandma/
-    - assets/characters/doctor/
-    - assets/characters/teacher/
-    - assets/characters/farmer/
-    - assets/characters/police/
