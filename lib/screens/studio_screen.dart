@@ -1,11 +1,15 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/project.dart';
 import '../models/story_action.dart';
+import '../services/export_service.dart';
 import '../services/photo_service.dart';
 import '../services/voice_service.dart';
 import '../theme/app_theme.dart';
@@ -24,9 +28,11 @@ class _StudioScreenState extends State<StudioScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _anim;
   final _voice = VoiceService();
+  final _boundaryKey = GlobalKey();
   List<StoryAction> _actions = [];
   int _index = 0;
   bool _playing = false;
+  bool _exporting = false;
   String? _photoPath;
 
   String get _key => 'hikawati_actions_${widget.project.id}';
@@ -79,6 +85,52 @@ class _StudioScreenState extends State<StudioScreen>
     await prefs.setString(_photoKey, path);
     setState(() => _photoPath = path);
     _msg('بقيت انت بطل الحكاية');
+  }
+
+  Future<Uint8List?> _capture() async {
+    final context = _boundaryKey.currentContext;
+    if (context == null) return null;
+    final boundary = context.findRenderObject() as RenderRepaintBoundary;
+    final image = await boundary.toImage(pixelRatio: 1.2);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data?.buffer.asUint8List();
+  }
+
+  Future<void> _export() async {
+    if (_actions.isEmpty) {
+      _msg('أضف حركات أول');
+      return;
+    }
+    setState(() {
+      _exporting = true;
+      _playing = false;
+    });
+    _voice.stop();
+    _msg('بجهز الفيديو، استنى شوية');
+
+    final frames = <Uint8List>[];
+    for (var i = 0; i < _actions.length; i++) {
+      setState(() => _index = i);
+      for (var f = 0; f < 12; f++) {
+        _anim.value = f / 11;
+        await WidgetsBinding.instance.endOfFrame;
+        final frame = await _capture();
+        if (frame != null) frames.add(frame);
+      }
+    }
+    _anim.reset();
+    setState(() {
+      _index = 0;
+      _exporting = false;
+    });
+
+    final service = ExportService();
+    final file = await service.makeGif(frames, widget.project.title);
+    if (file == null) {
+      _msg('التصدير وقع، جرب تاني');
+      return;
+    }
+    await service.share(file, widget.project.title);
   }
 
   StoryAction? get _current =>
@@ -268,6 +320,11 @@ class _StudioScreenState extends State<StudioScreen>
             icon: const Icon(Icons.add_a_photo),
             tooltip: 'صورتك',
           ),
+          IconButton(
+            onPressed: _exporting ? null : _export,
+            icon: Icon(_exporting ? Icons.hourglass_top : Icons.share),
+            tooltip: 'تصدير',
+          ),
         ],
       ),
       floatingActionButton: FloatingActionButton(
@@ -280,57 +337,60 @@ class _StudioScreenState extends State<StudioScreen>
         children: [
           AspectRatio(
             aspectRatio: 16 / 10,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                SceneCanvas(scene: widget.project.scene),
-                AnimatedBuilder(
-                  animation: _anim,
-                  builder: (context, _) {
-                    final phase = _anim.value;
-                    final action = current?.type ?? ActionType.stand;
-                    final character = current?.character ??
-                        widget.project.characters.first;
-                    var left = 0.38;
-                    if (action == ActionType.walk ||
-                        action == ActionType.enter) {
-                      left = 0.05 + phase * 0.45;
-                    } else if (action == ActionType.exit) {
-                      left = 0.45 + phase * 0.55;
-                    }
-                    return Stack(
-                      children: [
-                        Positioned(
-                          left: MediaQuery.of(context).size.width * left,
-                          bottom: 8,
-                          child: _character(character, action, phase),
-                        ),
-                        if (current != null && current.text.isNotEmpty)
+            child: RepaintBoundary(
+              key: _boundaryKey,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SceneCanvas(scene: widget.project.scene),
+                  AnimatedBuilder(
+                    animation: _anim,
+                    builder: (context, _) {
+                      final phase = _anim.value;
+                      final action = current?.type ?? ActionType.stand;
+                      final character = current?.character ??
+                          widget.project.characters.first;
+                      var left = 0.38;
+                      if (action == ActionType.walk ||
+                          action == ActionType.enter) {
+                        left = 0.05 + phase * 0.45;
+                      } else if (action == ActionType.exit) {
+                        left = 0.45 + phase * 0.55;
+                      }
+                      return Stack(
+                        children: [
                           Positioned(
-                            top: 14,
-                            right: 16,
-                            left: 16,
-                            child: Center(
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 14, vertical: 8),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Text(
-                                  current.text,
-                                  style: const TextStyle(
-                                      color: Colors.black, fontSize: 16),
+                            left: MediaQuery.of(context).size.width * left,
+                            bottom: 8,
+                            child: _character(character, action, phase),
+                          ),
+                          if (current != null && current.text.isNotEmpty)
+                            Positioned(
+                              top: 14,
+                              right: 16,
+                              left: 16,
+                              child: Center(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Text(
+                                    current.text,
+                                    style: const TextStyle(
+                                        color: Colors.black, fontSize: 16),
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    );
-                  },
-                ),
-              ],
+                        ],
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
           Padding(
@@ -344,62 +404,11 @@ class _StudioScreenState extends State<StudioScreen>
                 ),
                 const SizedBox(width: 12),
                 ElevatedButton.icon(
-                  onPressed: _playPause,
+                  onPressed: _exporting ? null : _playPause,
                   icon: Icon(_playing ? Icons.pause : Icons.play_arrow),
                   label: Text(_playing ? 'إيقاف' : 'شغل الحكاية'),
                 ),
               ],
             ),
           ),
-          const Divider(color: AppColors.border, height: 1),
-          Expanded(
-            child: _actions.isEmpty
-                ? const Center(
-                    child: Text(
-                      'الخط الزمني فاضي.\nاضغط + وأضف أول حركة،\nواضغط علامة الكاميرا فوق عشان صورتك تبقى البطل.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                          color: AppColors.textSecondary, height: 1.7),
-                    ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 90),
-                    itemCount: _actions.length,
-                    itemBuilder: (context, i) {
-                      final a = _actions[i];
-                      return Card(
-                        color: i == _index && _playing
-                            ? AppColors.surfaceLight
-                            : AppColors.surface,
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: AppColors.primaryDark,
-                            child: Text('${i + 1}',
-                                style:
-                                    const TextStyle(color: AppColors.gold)),
-                          ),
-                          title: Text('${a.character}: ${a.type.label}'),
-                          subtitle:
-                              a.text.isEmpty ? null : Text(a.text),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete_outline,
-                                color: AppColors.danger),
-                            onPressed: () async {
-                              setState(() => _actions.removeAt(i));
-                              await _save();
-                            },
-                          ),
-                          onTap: () {
-                            setState(() => _index = i);
-                            _anim.reset();
-                          },
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+          const Divider(color:
